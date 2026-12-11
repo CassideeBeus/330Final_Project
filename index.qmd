@@ -1,71 +1,209 @@
 ---
-title: "Statistical Regression and the Paris 2024 Olympics"
-subtitle: "Exploring the Impact of Different Variables on Total Medals Won per Country"
+title: "Paris 2024 Olympics"
+subtitle: "Do economic resources and population help predict Olympic medal totals?"
 author: "Rachael Casady and Cassidee Beus"
 date: last-modified
-description: "Economic resources and population impact on winning Olympic medals"
+description: "Olympic predictions"
 ---
 
-**Narrative word count:** Replace with a number from 750 to 1,000.
+**Narrative word count:** 998
 
-::: {.callout-tip}
-This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.
-:::
+## The Question
 
-## The question
+In this project, we want to analyze the countries who have participated in the Olympics and the relationship between economic and population factors on the number of medals won. We specifically looked at data from the Paris 2024 Olympics, including 204 countries. Important predictors include number of athletes, GDP per capita, and population, with the response being total number of medals won per country. We are curious to know if economic resources and population help predict Olympic medal totals. The answer can impact how we can predict which country will do well in future Olympic games. Why do medal winning athletes do well and what sets their country apart? Is it because of where they are coming from (economic status) or how many are coming (number of athletes)?
 
-**In one or two short paragraphs, introduce the setting, audience, focused research question, data source, observational unit, response, important predictors, and one important data limitation. Lead with what makes the question worth answering.**
+These results could be useful and insightful for Olympic committees, journalists, or Sports Agencies when considering the results of the Olympics and considering the factors that might be in certain countries' favor or its disadvantage. We also note that there is a significantly smaller number of countries who won at least one medal compared to the total number of countries participating, which we will address in our analysis.
 
+## What the Baseline Shows
 
-## What the baseline shows
-
-**Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
+For a baseline, we fit the model using what seemed to be the variables most related to our question. With the response as the total number of medals won, we fit it to the variables number of athletes, GDP per capita, and population. With a p-value of 2.2e-16, we found that these variables do have a significant impact on the total number of medals won. This prompted us to look deeper into why. One limitation of this analysis is that there are many athletes at the Olympics, and in comparison, not very many medals to be won. This caused all of the variables to look right skewed, and encouraged us to see how this data can be wrangled to be better worked with.
 
 ```{r}
-# Load packages and data, document preparation, and fit the baseline.
+library(tidyverse)
+library(ggplot2)
+Olympics =  read.csv("Paris2024_olympics_country_data.csv")
+dim(Olympics)
+summary(Olympics)
+
+
+# Fit the baseline and display only the output needed below.
+fitted_olym = lm(Total.medals ~ Number.of.athletes + GDP.per.capita + Population, data = Olympics)
+summary(fitted_olym)
 ```
 
 ```{r}
-# Show a primary figure or table only if it helps answer the question.
+Olympics |>
+  pivot_longer(
+    cols = c(GDP.per.capita, Population, Number.of.athletes),
+    names_to = "predictor",
+    values_to = "value"
+  ) |>
+  ggplot(aes(x = value, y = Total.medals)) +
+  geom_point(alpha = 0.65) +
+  facet_wrap(~ predictor, scales = "free_x") +
+  labs(
+    x = NULL,
+    y = "Number of Medals Won",
+    title = "Medals Won compared with each predictor"
+  )
 ```
 
-## Going beyond the baseline
-
-**Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
-
-### Replace with a question or finding
-
-**Present one method and its most useful evidence.**
+## Going Beyond the Baseline
+### Interaction Relationships and Transformations
+Model Structure: Can transformations help with the scale of our data? We chose to use this method to view interaction relationships between predictors because it allows us to interpret variable interactions with transformations.
 
 ```{r}
-# Analysis code for this part.
+#baseline model
+fitted_olym = lm(Total.medals ~ Number.of.athletes +
+  GDP.per.capita + Population, data = Olympics)
 ```
-
-### Replace with another question or finding
-
-**Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
 ```{r}
-# Analysis code for this part.
+#Model with all interactions
+medals_inter <- lm(Total.medals ~ GDP.per.capita + Number.of.athletes + Population +
+  GDP.per.capita * Population + GDP.per.capita * Number.of.athletes +
+  Number.of.athletes*Population, data = Olympics)
+
+summary(medals_inter)
 ```
+
+```{r}
+#model with only GDP per capita and population interaction
+GDP_pop_model = lm(Total.medals ~ GDP.per.capita + Number.of.athletes + Population +
+  GDP.per.capita * Population, data = Olympics)
+
+#compare baseline to GDP and population interaction model
+anova(fitted_olym, GDP_pop_model)
+```
+
+The p-value is less than 2.2 × 10⁻¹⁶, so there is evidence that the interactions between GDP per capita and Population contributes to explaining number of medals won after accounting for the main effects GDP per capita, number of athletes, and population.
+
+### Binary-Response Modeling: 
+Model Structure: What are the odds a country will win medals, based on population and economic predictors? We chose this method to predict if a given country will win an Olympic medal at the next Olympics or not.
+
+#### Logistic regression model
+
+The response is coded as 0 for countries with no medals and 1 for countries with at least one medal. GDP per capita and population are rescaled so their coefficients are easier to interpret.
+
+```{r}
+medals <- readr::read_csv("Paris2024_olympics_country_data.csv") |>
+  dplyr::select(-dplyr::any_of(c("row", "...1"))) |>
+  dplyr::mutate(
+    won_medal = as.integer(`Total medals` >= 1),
+    gdp_per_1000 = `GDP per capita` / 1000,
+    population_millions = Population / 1e6)
+
+# Fit the logistic regression model
+medals_model <- glm(
+  won_medal ~ gdp_per_1000 + population_millions + `Life expectancy`,
+  data = medals,
+  family = binomial)
+
+summary(medals_model)
+```
+
+Check that the model converged before interpreting its estimates. The result should be `TRUE`.
+
+```{r}
+medals_model$converged
+```
+
+#### GDP per capita
+
+In this model, a one-unit increase in `gdp_per_1000` represents a 1,000increaseinGDPpercapita.Thecoefficientisalreadyontheper-1,000 scale.
+
+```{r}
+# Extract the GDP per capita coefficient, the change in log odds
+# for a $1,000 increase in GDP per capita
+gdp_coef_per_1000 = coef(medals_model)[["gdp_per_1000"]]
+gdp_coef_per_1000
+
+# Calculate the odds ratio
+odds_ratio_per_1000 = exp(gdp_coef_per_1000)
+odds_ratio_per_1000
+
+# Convert the odds ratio to a percentage change in odds
+odds_percent_change = 100 * (odds_ratio_per_1000 - 1)
+odds_percent_change
+```
+
+Holding population and life expectancy constant, a $1,000 increase in GDP per capita is associated with a change of −0.0163 in the log odds of winning at least one medal. The corresponding odds ratio is 0.9838. This means the odds are multiplied by 0.9838, or decrease by about 1.62%, per $1,000 increase in GDP per capita.
+
+Because the GDP per capita coefficient is negative, the model estimates a lower probability of winning at least one medal as GDP per capita increases, holding the other predictors constant.
+
+#### Predicted probability and 95% confidence interval
+
+The following calculates the predicted probability for a country with GDP per capita of $5,000, a population of 10,000, and life expectancy of 80 years. The 95% confidence interval is calculated on the log-odds scale and then transformed to probabilities.
+
+```{r}
+new.country <- data.frame(
+  gdp_per_1000 = 5,
+  population_millions = 0.01,
+  `Life expectancy` = 80,
+  check.names = FALSE)
+
+# Get the predicted log odds and its standard error
+log.odds <- predict(
+  medals_model,
+  newdata = new.country,
+  type = "link",
+  se.fit = TRUE)
+
+# Calculate the margin of error for a 95% confidence interval
+me <- qnorm(0.975) * log.odds$se.fit
+
+# Calculate the lower bound, point estimate, and upper bound on the log-odds scale
+pred.interval <- log.odds$fit + c(-1, 0, 1) * me
+
+# Transform the results to the probability scale
+pred.prob <- plogis(pred.interval)
+round(pred.prob, 3)
+```
+
+The model estimates a 76.1% probability of winning at least one Olympic medal for a country with those characteristics. The 95% confidence interval for that estimated probability is 60.2% to 87.0%.
 
 ## A new direction with AI
-
-**Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
+In going through our course-based work, we found that we still needed to wrangle our data to not be so skewed. In asking AI, it revealed to us not only to log the variables, but to use log(y+1) for both the response and the explanatory variables that have to do with medals, as many of the countries had 0 medals and the log of 0 is undefined. Logging the variables allowed for a much more linear looking relationship between the response and the variables, making the assumption of linearity of the regression model more reasonable.
 
 ```{r}
-# Implement the verified extension or show its most useful result.
+log_fitted_olym = lm(log(Total.medals+1) ~ log(Number.of.athletes+1) + 
+  log(GDP.per.capita) + log(Population) + log(GDP.per.capita)*log(Population), data = Olympics)
+summary(log_fitted_olym)
+
+#plots of the log transformed predictors against the response
+Olympics |>
+  pivot_longer(
+    cols = c(GDP.per.capita, Population, Number.of.athletes),
+    names_to = "predictor",
+    values_to = "value"
+  ) |>
+  ggplot(aes(x = log(value+1), y = log(Total.medals+1))) +
+  geom_point(alpha = 0.65) +
+  facet_wrap(~ predictor, scales = "free_x") +
+  labs(
+    x = NULL,
+    y = "Log Number of Medals Won",
+    title = "Log Medals Won compared with each log predictor"
+  ) +
+  theme_bw()
 ```
 
 Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-**Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+In this project, we hoped to find insights for both prediction and analysis for Olympic data, based on the results of the Paris 2024 Olympics. The methods we used allowed us to make inference on the relationships and interactions between variables. This illustrates which predictors are most influential in leading a country to have won their Olympic medals, while also providing insight on how they relate to each other, connect, and overlap. Using these insights allows us to make further predictions, based on the predictors of interest, looking to the future results of upcoming Olympic Games.
+In looking at interactions, we found interest in the GDP per capita and population interaction. When tested, it had a significant p-value of 3.17 x 10^-10, meaning it has a significant impact on the number of medals won, holding all the other predictors constant. To look further into that model, we compared it to the baseline model in an anova comparison. This resulted in a significant p-value of less than 2.2 × 10⁻¹⁶, meaning there is evidence that the interactions between GDP per capita and Population contributes to explaining number of medals won after accounting for the main effects GDP per capita, number of athletes, and population.
+
+As we saw in the Binary-Response model, coding the response from the number of medals won to winning at least one medal or not, changed the interpretation of the response. By coding the response to yes or no on winning any medals or none at all, we can use the logistic regression model using chosen covariates. This model allows us to make inference on the predicted probability of the response event being true or false. In this case, we observed that the probability of a given country with individual characteristics in GDP per capita, population, and life expectancy winning at least one Olympic medal can be found by using the predicted log odds. This method allows us to predict if an individual country is likely to win any medals at the next Olympic games, based on the odds associated with each predictor.
+
+After looking into interactions and the logistic regression, AI led us to look into transformations using logs and log(y+1), as the response has so many 0s, which we hadn’t used before. In doing this it led to our predictors having a more linear relationship with the response, making the assumption of linearity more reasonable.
 
 ## Data and code
+-**Data:** https://www.kaggle.com/datasets/krzysztofszafraski/paris2024-olympics-country-level-data?resource=download 
 
-- **Data:** Replace with a working source link or citation and any brief acquisition note needed to reproduce the project.
-- **Repository:** Replace with your repository URL.
-- [AI-use record](ai-use.qmd)
-- **Other sources:** Cite package documentation, articles, code, and other sources that materially informed the work.
+-**Repository:** https://github.com/CassideeBeus/330Final_Project
+
+-[AI-use record](ai-use.qmd)
+
+-**Other sources:** None
