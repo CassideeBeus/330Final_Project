@@ -4,13 +4,10 @@ description: "A concise record of AI-supported work on this project."
 author: "Rachael Casady and Cassidee Beus"
 ---
 
-This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.
 
 ## Starting point
 
 **AI system and date:** Chat GPT 11/6/26
-
-**Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.**
 
 Our question is the effects of country economic and population factors on winning Olympic medals. We are using data from the Paris 2024 Olympics. We want to use AI to specifically work with our response variable, number of medals won, since it is right skewed. Most countries at the olympics win 0 medals.
 
@@ -54,12 +51,20 @@ Link or cite verification sources where appropriate. A second AI response does n
 
 ## Remaining limitation
 
-**State one important uncertainty, failure mode, or limitation that remains.**
-
 While taking the log transformation +1 for our data accounts for spread, skewness, and many values equal to 0, this method could distort the transformed data and cause disproportionate results, particalarily for values close to 0.
 
 ## Other AI use, if any
 
-**Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
+In coding the response to a 0/1 format where values are not already binary.
+“I want to use this data with a logistic regression model, changing the response "number of medals" to a yes/no response of winning at least one medal or not. Meaning, 0 medals = no(0) and >=1 medals = yes(1). This is my code so far. 
+medals = read_table("...") |>
 
-None
+  dplyr::select(-row) |>
+
+  dplyr::mutate(total_medals = factor(medals, levels = c(0, 1), labels = c("no", "yes")))
+
+medals_model = glm(total_medals ~ gdp_per_capita + population + life_expectancy, data = medals, family = binomial)
+
+summary(medals_model)
+Can you help me code the correct lines to accomplish this?”
+
